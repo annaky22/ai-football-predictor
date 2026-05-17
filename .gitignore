@@ -1,0 +1,56 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+*.egg
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+
+# Virtual envs
+.venv/
+venv/
+env/
+ENV/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Local data
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.local
+data/
+logs/
+soccerdata_cache/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# uv
+.uv-cache/
+
+# PyInstaller
+*.spec
+build/
+dist/
+
+# Qt
+*.pyc.qm
