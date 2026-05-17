@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QFormLayout,
     QHBoxLayout,
     QHeaderView,
@@ -58,8 +59,8 @@ class TelegramTab(QWidget):
         # Existing channels table
         self.table = QTableWidget(0, len(self.HEADERS))
         self.table.setHorizontalHeaderLabels(self.HEADERS)
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        self.table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.verticalHeader().setVisible(False)
         layout.addWidget(self.table)
 
@@ -81,7 +82,7 @@ class TelegramTab(QWidget):
             self.table.setItem(i, 2, QTableWidgetItem(r["chat_id"]))
             self.table.setItem(i, 3, QTableWidgetItem(str(r["min_confidence"])))
             en = QTableWidgetItem("✓" if r["enabled"] else "—")
-            en.setTextAlignment(Qt.AlignCenter)
+            en.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.table.setItem(i, 4, en)
 
             container = QWidget()

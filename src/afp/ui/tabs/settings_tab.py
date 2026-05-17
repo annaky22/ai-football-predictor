@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QFormLayout,
     QLabel,
@@ -24,7 +25,7 @@ class SettingsTab(QWidget):
             "Restart the desktop app after editing the .env."
         )
         info.setWordWrap(True)
-        info.setTextFormat(1)  # RichText
+        info.setTextFormat(Qt.TextFormat.RichText)
         layout.addWidget(info)
 
         self.form = QFormLayout()

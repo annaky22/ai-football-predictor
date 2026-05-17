@@ -32,7 +32,7 @@ class MainWindow(QMainWindow):
 
         self.tabs = QTabWidget(self)
         self.tabs.setMovable(False)
-        self.tabs.setTabPosition(QTabWidget.North)
+        self.tabs.setTabPosition(QTabWidget.TabPosition.North)
 
         self.live_tab = LiveTab(self.client)
         self.prematch_tab = PreMatchTab(self.client)
