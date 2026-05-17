@@ -56,10 +56,36 @@ class Settings(BaseSettings):
         alias="AFP_SCRAPER_USER_AGENT",
     )
     live_poll_interval_sec: int = Field(default=20, alias="AFP_LIVE_POLL_INTERVAL_SEC")
+    live_poll_jitter_sec: int = Field(default=5, alias="AFP_LIVE_POLL_JITTER_SEC")
+
+    # Live provider chain (priority order). Comma-separated.
+    # Supported keys: fotmob, sofascore, flashscore, api_football
+    live_providers: str = Field(
+        default="fotmob,sofascore,flashscore,api_football",
+        alias="AFP_LIVE_PROVIDERS",
+    )
+    # HTTP backend used by every provider. One of:
+    #   httpx | cloudscraper | playwright | selenium
+    live_fetcher: str = Field(default="httpx", alias="AFP_LIVE_FETCHER")
+    # Optional HTTP proxy (e.g. http://user:pass@host:port) shared by all
+    # provider fetchers.
+    live_proxy_url: str | None = Field(default=None, alias="AFP_LIVE_PROXY_URL")
+
+    # TTL caches (seconds). Keep small so the UI feels live but big enough
+    # to coalesce concurrent requests from polls + UI refresh.
+    live_list_cache_ttl: float = Field(default=20.0, alias="AFP_LIVE_LIST_CACHE_TTL")
+    live_snapshot_cache_ttl: float = Field(default=10.0, alias="AFP_LIVE_SNAPSHOT_CACHE_TTL")
+
+    # API-Football paid API
+    api_football_key: str | None = Field(default=None, alias="API_FOOTBALL_KEY")
 
     soccerdata_dir: str = Field(
         default=str(REPO_ROOT / "soccerdata_cache"), alias="SOCCERDATA_DIR"
     )
+
+    @property
+    def live_provider_priority(self) -> list[str]:
+        return [p.strip().lower() for p in self.live_providers.split(",") if p.strip()]
 
     # --- Signals --------------------------------------------------------
     min_signal_confidence: int = Field(default=60, alias="AFP_MIN_SIGNAL_CONFIDENCE")

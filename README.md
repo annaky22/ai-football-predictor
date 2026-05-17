@@ -7,9 +7,11 @@ The app combines three roles in a single Windows desktop binary:
 1. **Pre-match scanner** — pulls historical / season stats from
    [`soccerdata`](https://github.com/probberechts/soccerdata) (FBref, Understat,
    ClubElo, …) and runs the rule-based strategy engine.
-2. **Live analyst** — polls Sofascore's public JSON API in real time
-   (score, xG, dangerous attacks, possession, corners, shots, cards, momentum,
-   pressure index) and re-evaluates strategies every ~20 seconds.
+2. **Live analyst** — multi-provider live scraper (Fotmob → Sofascore →
+   Flashscore → API-Football) with browser-like headers, automatic failover on
+   403/429/5xx, TTL caching and per-provider health monitoring. Reads score,
+   xG, dangerous attacks, possession, corners, shots, cards, momentum,
+   pressure index and re-evaluates strategies every ~20 seconds.
 3. **AI commentator + Telegram publisher** — uses Gemini / OpenAI / DeepSeek
    to write a short post in Ukrainian and ships it to one or many Telegram
    channels.
@@ -89,8 +91,14 @@ ai-football-predictor/
 │   │   ├── models.py        Match, LiveSnapshot, Strategy, Signal, …
 │   │   └── session.py       engine + init_db()
 │   ├── schemas/match.py     pydantic data flow (TeamForm, PreMatchStats, LiveStats, MatchSnapshot, SignalOut)
+│   ├── live/                  multi-provider live scraping layer
+│   │   ├── fetcher.py         pluggable HTTP backend (httpx / cloudscraper / playwright)
+│   │   ├── base.py            LiveProvider abstract base + ProviderError
+│   │   ├── cache.py           async-safe TTL cache (coalesces concurrent requests)
+│   │   ├── manager.py         LiveProviderManager — failover, health, dedup
+│   │   ├── factory.py         builds a manager from settings
+│   │   └── providers/         Sofascore / Fotmob / Flashscore / API-Football
 │   ├── scrapers/
-│   │   ├── sofascore_live.py  async httpx + tenacity retries
 │   │   └── prematch.py        async wrapper around soccerdata
 │   ├── strategies/          8 rule-based evaluators + registry
 │   ├── ai/                  provider abstraction (gemini/openai/deepseek/stub)
@@ -168,7 +176,14 @@ keys (full list in [`.env.example`](.env.example)):
 | `AFP_BACKEND_HOST`             | `127.0.0.1`                          | Only the desktop UI talks to it             |
 | `AFP_BACKEND_PORT`             | `8765`                               |                                             |
 | `AFP_AI_PROVIDER`              | `stub`                               | gemini / openai / deepseek / stub           |
-| `AFP_LIVE_POLL_INTERVAL_SEC`   | `20`                                 | Sofascore polling interval                  |
+| `AFP_LIVE_PROVIDERS`           | `fotmob,sofascore,flashscore,api_football` | Failover order                        |
+| `AFP_LIVE_FETCHER`             | `httpx`                              | httpx / cloudscraper / playwright           |
+| `AFP_LIVE_PROXY_URL`           | _(empty)_                            | Shared HTTP(S) proxy for every provider     |
+| `AFP_LIVE_POLL_INTERVAL_SEC`   | `20`                                 | Base polling interval                       |
+| `AFP_LIVE_POLL_JITTER_SEC`     | `5`                                  | Random extra wait so calls aren't periodic  |
+| `AFP_LIVE_LIST_CACHE_TTL`      | `20`                                 | TTL of the cached live-matches list         |
+| `AFP_LIVE_SNAPSHOT_CACHE_TTL`  | `10`                                 | TTL of the per-match snapshot cache         |
+| `API_FOOTBALL_KEY`             | _(empty)_                            | Enables the API-Football provider           |
 | `AFP_MIN_SIGNAL_CONFIDENCE`    | `60`                                 | Global confidence floor for Telegram posts  |
 | `SOCCERDATA_DIR`               | `./soccerdata_cache`                 | Where soccerdata caches its HTML / JSON     |
 | `AFP_LOG_LEVEL`                | `INFO`                               |                                             |
@@ -186,15 +201,25 @@ pytest -q
 The test suite covers:
 
 * All 8 strategies — both pre-match and live branches.
-* Sofascore parser helpers (`_to_int`, `_to_float`, `_safe`, `_extract_minute`,
-  `_derive_pressure`).
+* Sofascore + Fotmob provider parsing (respx-mocked HTTP).
+* `HttpFetcher` browser-headers + retry-vs-failover behaviour on 403/500.
+* `LiveProviderManager` failover, TTL caching, request coalescing, health.
 * AI Stub provider and Telegram HTML formatter.
 * Strategy registry.
 
-## Notes & caveats
+## Live-scraping notes & anti-bot
 
-* Sofascore is undocumented and aggressively rate-limits. The default 20s poll
-  interval is conservative — set it lower at your own risk.
+* Sofascore and Fotmob are undocumented and aggressively rate-limit. The
+  default 20s poll + random jitter is conservative.
+* Switch backend with `AFP_LIVE_FETCHER`:
+  * `httpx` (default) — rotating Chrome/Firefox UAs, full browser headers.
+  * `cloudscraper` — bypasses Cloudflare challenges. Install with
+    `pip install -e .[scraping]`.
+  * `playwright` — headless Chromium (heavy). Install with
+    `pip install -e .[browser]` then `playwright install chromium`.
+* If your IP gets blocked, set `AFP_LIVE_PROXY_URL=http://user:pass@host:port`.
+* The Live tab in the UI shows live provider health: 🟢 ok · 🟡 degraded ·
+  🔴 blocked · ⚫ disabled · ⚪ unknown, plus the last HTTP code and error.
 * `soccerdata` first run is slow (Cloudflare-protected pages take time).
 * This is a **personal-use** tool. Don't run it commercially; respect the data
   sources' terms of service.

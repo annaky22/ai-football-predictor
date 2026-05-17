@@ -1,18 +1,22 @@
-from afp.scrapers.sofascore_live import SofascoreLiveScraper, _safe, _to_float, _to_int
+"""Helper-level tests for the Sofascore live provider."""
+
+from afp.live.providers._pressure import derive_pressure, to_float, to_int
+from afp.live.providers.sofascore import SofascoreProvider, _safe
+from afp.schemas.match import LiveStats
 
 
 def test_to_int_handles_percent_and_fraction():
-    assert _to_int("50%") == 50
-    assert _to_int("12/18") == 12
-    assert _to_int(None) == 0
-    assert _to_int("") == 0
-    assert _to_int(3) == 3
+    assert to_int("50%") == 50
+    assert to_int("12/18") == 12
+    assert to_int(None) == 0
+    assert to_int("") == 0
+    assert to_int(3) == 3
 
 
 def test_to_float_handles_strings():
-    assert _to_float("1.23") == 1.23
-    assert _to_float("80%") == 80.0
-    assert _to_float(None) == 0.0
+    assert to_float("1.23") == 1.23
+    assert to_float("80%") == 80.0
+    assert to_float(None) == 0.0
 
 
 def test_safe_returns_tuple_from_block():
@@ -29,14 +33,12 @@ def test_extract_minute_from_status_description():
     e1 = {"status": {"description": "1st half"}, "time": {}}
     e2 = {"status": {"description": "2nd half"}, "time": {}}
     e3 = {"status": {"description": "Halftime"}, "time": {}}
-    assert SofascoreLiveScraper._extract_minute(e1) == 30
-    assert SofascoreLiveScraper._extract_minute(e2) == 75
-    assert SofascoreLiveScraper._extract_minute(e3) == 45
+    assert SofascoreProvider._extract_minute(e1) == 30
+    assert SofascoreProvider._extract_minute(e2) == 75
+    assert SofascoreProvider._extract_minute(e3) == 45
 
 
 def test_derive_pressure_bounded():
-    from afp.schemas.match import LiveStats
-
     live = LiveStats(
         minute=70,
         home_shots=15, away_shots=5,
@@ -44,7 +46,7 @@ def test_derive_pressure_bounded():
         home_corners=8, away_corners=2,
         home_possession=65, away_possession=35,
     )
-    pressure, momentum = SofascoreLiveScraper._derive_pressure(live)
+    pressure, momentum = derive_pressure(live)
     assert 0.0 <= pressure <= 100.0
     assert -100.0 <= momentum <= 100.0
     assert momentum > 0  # home is pressing

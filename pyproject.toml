@@ -62,6 +62,19 @@ dev = [
     "freezegun>=1.5,<2",
 ]
 
+# Anti-bot HTTP backends. Install on demand:
+#   pip install -e ".[scraping]"
+scraping = [
+    "cloudscraper>=1.2.71,<2",
+]
+
+# Headless browser backends (heavy, optional):
+#   pip install -e ".[browser]"
+#   playwright install chromium
+browser = [
+    "playwright>=1.45,<2",
+]
+
 [project.scripts]
 afp = "afp.cli:main"
 afp-backend = "afp.api.app:run"
