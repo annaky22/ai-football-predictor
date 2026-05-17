@@ -5,6 +5,7 @@ from __future__ import annotations
 import httpx
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QFormLayout,
     QHBoxLayout,
     QHeaderView,
@@ -37,7 +38,7 @@ class PreMatchTab(QWidget):
         row.addLayout(form, 1)
         self.scan_btn = QPushButton("Scan schedule (slow)")
         self.scan_btn.clicked.connect(self._scan)
-        row.addWidget(self.scan_btn, 0, Qt.AlignBottom)
+        row.addWidget(self.scan_btn, 0, Qt.AlignmentFlag.AlignBottom)
         layout.addLayout(row)
 
         self.status = QLabel("Note: pre-match scan uses soccerdata + ClubElo, can take a while on first run.")
@@ -46,8 +47,8 @@ class PreMatchTab(QWidget):
 
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(["Date", "Match", "Triggered strategies", "Top confidence"])
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        self.table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         layout.addWidget(self.table)
 
     def _scan(self) -> None:
