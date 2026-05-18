@@ -112,6 +112,26 @@ async def test_manager_fails_over_on_network_error():
 
 
 @pytest.mark.asyncio
+async def test_manager_fails_over_on_404():
+    """Real-world regression: Fotmob's old /matches URL returns 404 after the
+    API moved. The manager used to re-raise (the failover predicate only
+    covered 401/403/408/429/5xx) which aborted the whole chain. Any provider
+    error must now fall through to the next candidate.
+    """
+
+    moved = _FakeProvider("fotmob", list_error=ProviderError("HTTP 404", status=404))
+    backup = _FakeProvider("sofascore", headers=[_hdr("sofascore", "7")])
+    mgr = LiveProviderManager([moved, backup], list_ttl=0.01, snapshot_ttl=0.01)
+
+    headers = await mgr.list_live_matches()
+    assert [h.external_id for h in headers] == ["7"]
+    assert mgr.active_provider_name() == "sofascore"
+    h = {h.name: h for h in mgr.health()}
+    assert h["fotmob"].status == "degraded"
+    assert h["fotmob"].last_status_code == 404
+
+
+@pytest.mark.asyncio
 async def test_manager_returns_empty_when_all_fail():
     a = _FakeProvider("a", list_error=ProviderError("HTTP 429", status=429))
     b = _FakeProvider("b", list_error=ProviderError("HTTP 500", status=500))

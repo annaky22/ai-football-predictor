@@ -124,14 +124,12 @@ class LiveProviderManager:
                 result = await provider.list_live_matches()
             except ProviderError as exc:
                 self._record_failure(provider, exc)
-                if self._should_failover(exc):
-                    log.warning(
-                        "provider={} returned status={} — failing over",
-                        provider.name,
-                        exc.status,
-                    )
-                    continue
-                raise
+                log.warning(
+                    "provider={} returned status={} — failing over",
+                    provider.name,
+                    exc.status,
+                )
+                continue
             except Exception as exc:
                 self._record_failure(
                     provider, ProviderError(str(exc), status=None)
@@ -157,14 +155,6 @@ class LiveProviderManager:
     ) -> MatchSnapshot:
         async with self._snapshot_sem:
             return await provider.get_match_snapshot(header)
-
-    @staticmethod
-    def _should_failover(exc: ProviderError) -> bool:
-        """403/429/5xx/timeout-like → try next provider; everything else → bubble up."""
-
-        if exc.status is None:
-            return True  # network errors, timeouts, parse errors → try next
-        return exc.status in (401, 403, 408, 429) or exc.status >= 500
 
     def _mark_status(
         self,
@@ -203,4 +193,8 @@ class LiveProviderManager:
         h.last_status_code = exc.status
         h.last_error = str(exc)[:240]
         h.last_attempt_at = datetime.now(UTC)
+        # 4xx that explicitly mean "I don't want to serve you" are surfaced
+        # as ``blocked`` so the UI can render a red dot; everything else
+        # (5xx, parse errors, network, 404 from a moved endpoint) is just
+        # ``degraded``.
         h.status = "blocked" if exc.status in (401, 403, 429) else "degraded"
