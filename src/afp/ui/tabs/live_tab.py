@@ -32,6 +32,14 @@ class LiveTab(QWidget):
         "Momentum",
     ]
 
+    _STATUS_DOT = {
+        "ok": "🟢",
+        "degraded": "🟡",
+        "blocked": "🔴",
+        "disabled": "⚫",
+        "unknown": "⚪",
+    }
+
     def __init__(self, client: BackendClient) -> None:
         super().__init__()
         self.client = client
@@ -50,6 +58,12 @@ class LiveTab(QWidget):
         controls.addStretch(1)
         controls.addWidget(self.status_label)
         layout.addLayout(controls)
+
+        # Provider health bar — one line per configured provider.
+        self.providers_label = QLabel("providers: —")
+        self.providers_label.setWordWrap(True)
+        self.providers_label.setTextFormat(Qt.TextFormat.RichText)
+        layout.addWidget(self.providers_label)
 
         # Table
         self.table = QTableWidget(0, len(self.HEADERS))
@@ -90,12 +104,20 @@ class LiveTab(QWidget):
         try:
             status = self.client.live_status()
             running = status.get("running")
+            active = status.get("active_provider") or "—"
             self.status_label.setText(
                 f"status: {'🟢 running' if running else '⚪ stopped'} "
-                f"· {status.get('snapshots_in_memory', 0)} matches"
+                f"· {status.get('snapshots_in_memory', 0)} matches "
+                f"· source: {active}"
             )
             self.start_btn.setEnabled(not running)
             self.stop_btn.setEnabled(bool(running))
+
+            try:
+                providers_payload = self.client.live_providers()
+                self._render_providers(providers_payload)
+            except Exception as exc:
+                self.providers_label.setText(f"providers: ⚠ {exc}")
 
             snapshots = self.client.live_snapshots()
         except Exception as exc:
@@ -124,3 +146,27 @@ class LiveTab(QWidget):
                 if col >= 2:
                     item.setTextAlignment(Qt.AlignCenter)
                 self.table.setItem(row, col, item)
+
+    def _render_providers(self, payload: dict) -> None:
+        providers = payload.get("providers") or []
+        if not providers:
+            self.providers_label.setText("providers: —")
+            return
+        chunks: list[str] = []
+        for p in providers:
+            dot = self._STATUS_DOT.get(p.get("status") or "unknown", "⚪")
+            name = p.get("name") or "?"
+            status = p.get("status") or "unknown"
+            code = p.get("last_status_code")
+            err = p.get("last_error")
+            extras: list[str] = []
+            if code is not None:
+                extras.append(f"HTTP {code}")
+            if status == "blocked" and err:
+                extras.append(err[:40])
+            elif status == "disabled":
+                note = p.get("note") or "disabled"
+                extras.append(note[:40])
+            tail = f" ({'; '.join(extras)})" if extras else ""
+            chunks.append(f"{dot} <b>{name}</b>: {status}{tail}")
+        self.providers_label.setText("providers: " + " &nbsp;|&nbsp; ".join(chunks))

@@ -73,6 +73,11 @@ class BackendClient:
     def live_snapshots(self) -> list[dict]:
         return self._get("/live/snapshots")
 
+    def live_providers(self) -> dict:
+        """Return ``{active: name|None, providers: [ProviderHealth dict]}``."""
+
+        return self._get("/live/providers")
+
     def telegram_channels(self) -> list[dict]:
         return self._get("/telegram/channels")
 

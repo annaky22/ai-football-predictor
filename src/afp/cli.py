@@ -6,7 +6,7 @@ Subcommands::
     afp init-db
     afp list-strategies
     afp telegram-check
-    afp live-once          # one Sofascore poll, dispatch, exit
+    afp live-once          # one live-provider poll, dispatch, exit
     afp backend            # alias of afp-backend
     afp ui                 # alias of afp-ui
 """
@@ -55,14 +55,25 @@ def _cmd_telegram_check(_: argparse.Namespace) -> int:
 
 
 def _cmd_live_once(args: argparse.Namespace) -> int:
-    from afp.scrapers.sofascore_live import SofascoreLiveScraper
+    from afp.live.factory import build_manager
     from afp.services.signal_dispatcher import SignalDispatcher
 
     async def _run() -> int:
         dispatcher = SignalDispatcher()
-        async with SofascoreLiveScraper() as scraper:
-            snaps = await scraper.iter_live_snapshots()
-        print(f"Fetched {len(snaps)} live snapshots.")
+        manager = build_manager()
+        try:
+            snaps = await manager.fetch_live_snapshots()
+        finally:
+            await manager.close()
+        active = manager.active_provider_name() or "<none>"
+        print(f"Fetched {len(snaps)} live snapshots via provider={active}.")
+        if args.verbose:
+            for h in manager.health():
+                print(
+                    f"  · {h.name:<14} status={h.status} "
+                    f"ok={h.last_ok_at} fails={h.consecutive_failures} "
+                    f"err={h.last_error or ''}"
+                )
         triggered_total = 0
         for snap in snaps:
             try:
@@ -103,7 +114,7 @@ def _build_parser() -> argparse.ArgumentParser:
     sub.add_parser("init-db").set_defaults(func=_cmd_init_db)
     sub.add_parser("list-strategies").set_defaults(func=_cmd_list_strategies)
     sub.add_parser("telegram-check").set_defaults(func=_cmd_telegram_check)
-    p_live = sub.add_parser("live-once", help="One-shot Sofascore poll + dispatch")
+    p_live = sub.add_parser("live-once", help="One-shot live-provider poll + dispatch")
     p_live.add_argument("--verbose", "-v", action="store_true")
     p_live.set_defaults(func=_cmd_live_once)
     sub.add_parser("backend", help="Run FastAPI backend").set_defaults(func=_cmd_backend)
