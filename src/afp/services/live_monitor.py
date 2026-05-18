@@ -82,14 +82,31 @@ class LiveMonitor:
         )
 
     async def stop(self) -> None:
+        """Stop the polling loop. The provider manager stays alive so the
+        monitor can be ``start()``-ed again without rebuilding HTTP clients.
+
+        Use :meth:`shutdown` to also release the provider sockets when the
+        process itself is going away.
+        """
+
         if not self.is_running():
             return
         self._stop_event.set()
         if self._task:
             with suppress(asyncio.CancelledError):
                 await self._task
-        await self._manager.close()
         log.info("LiveMonitor stopped")
+
+    async def shutdown(self) -> None:
+        """Stop the loop **and** close every provider's HTTP client.
+
+        Intended for application shutdown (FastAPI lifespan). After this the
+        monitor cannot be restarted without rebuilding the manager.
+        """
+
+        await self.stop()
+        await self._manager.close()
+        log.info("LiveMonitor manager closed")
 
     @property
     def latest_snapshots(self) -> list[MatchSnapshot]:

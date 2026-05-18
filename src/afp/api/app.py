@@ -35,7 +35,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
     finally:
         monitor = get_live_monitor()
-        await monitor.stop()
+        # Full shutdown: stops the polling loop AND releases provider HTTP
+        # clients. The plain ``/live/stop`` endpoint only stops the loop so
+        # the monitor can be restarted later.
+        await monitor.shutdown()
 
 
 def _seed_strategies() -> None:

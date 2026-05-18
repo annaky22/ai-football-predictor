@@ -70,12 +70,13 @@ class SofascoreProvider(LiveProvider):
 
     async def get_match_snapshot(self, header: LiveMatchHeader) -> MatchSnapshot:
         event_id = header.raw_id or header.external_id
-        event_task = asyncio.create_task(self._get(f"/event/{event_id}"))
-        stats_task = asyncio.create_task(self._safe_get(f"/event/{event_id}/statistics"))
-        inc_task = asyncio.create_task(self._safe_get(f"/event/{event_id}/incidents"))
-        event_payload = await event_task
-        stats_payload = await stats_task
-        inc_payload = await inc_task
+        # gather() cancels in-flight siblings if any sub-call raises so we
+        # don't leak background tasks when the event endpoint fails.
+        event_payload, stats_payload, inc_payload = await asyncio.gather(
+            self._get(f"/event/{event_id}"),
+            self._safe_get(f"/event/{event_id}/statistics"),
+            self._safe_get(f"/event/{event_id}/incidents"),
+        )
 
         event = event_payload.get("event") or {}
         statistics = stats_payload.get("statistics") or []

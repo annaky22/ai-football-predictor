@@ -47,12 +47,13 @@ class TTLCache(Generic[T]):
 
         async with lock:
             # Re-check after acquiring lock — someone else may have populated.
-            now = time.monotonic()
             cached = self._store.get(key)
-            if cached and cached[0] > now:
+            if cached and cached[0] > time.monotonic():
                 return cached[1]
             value = await loader()
-            self._store[key] = (now + ttl, value)
+            # Compute the expiration AFTER the loader returns so a slow
+            # upstream call doesn't eat into the cache's TTL window.
+            self._store[key] = (time.monotonic() + ttl, value)
             return value
 
     def invalidate(self, key: Any) -> None:

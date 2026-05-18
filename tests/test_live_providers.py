@@ -155,6 +155,42 @@ async def test_fotmob_provider_surfaces_403():
     assert ei.value.status == 403
 
 
+@pytest.mark.asyncio
+@respx.mock
+async def test_fotmob_provider_parses_minute_with_apostrophe():
+    """Fotmob returns minute as ``"45'"`` / ``"45+1"`` — must not collapse to 0."""
+
+    payload = {
+        "leagues": [
+            {
+                "name": "EPL",
+                "matches": [
+                    {
+                        "id": 99,
+                        "home": {"name": "X", "score": 0},
+                        "away": {"name": "Y", "score": 0},
+                        "status": {
+                            "started": True,
+                            "finished": False,
+                            "liveTime": {"short": "45'", "long": "45 + 1'"},
+                            "utcTime": "2026-05-17T19:00:00Z",
+                        },
+                    }
+                ],
+            }
+        ]
+    }
+    respx.get("https://www.fotmob.com/api/matches").mock(
+        return_value=httpx.Response(200, json=payload)
+    )
+
+    provider = FotmobProvider(HttpFetcher(backend="httpx"))
+    headers = await provider.list_live_matches()
+    await provider.close()
+    assert len(headers) == 1
+    assert headers[0].minute == 45
+
+
 # ---------------------------------------------------------------------------
 # API-Football disabled-by-default
 # ---------------------------------------------------------------------------

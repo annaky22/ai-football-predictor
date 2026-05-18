@@ -2,7 +2,14 @@
 
 from __future__ import annotations
 
+import re
+
 from afp.schemas.match import LiveStats
+
+# Fotmob/Sofascore happily return minute strings like "45'", "45+1", "HT",
+# "Full time". ``_LEADING_INT`` extracts the first signed integer it sees so
+# the parser degrades gracefully instead of silently returning zero.
+_LEADING_INT = re.compile(r"-?\d+")
 
 
 def derive_pressure(live: LiveStats) -> tuple[float, float]:
@@ -30,10 +37,13 @@ def to_int(value: object) -> int:
     if value is None or value == "":
         return 0
     if isinstance(value, str):
-        cleaned = value.split("/")[0].rstrip("%")
+        cleaned = value.split("/")[0].rstrip("%").rstrip("'").strip()
         try:
             return int(float(cleaned))
         except ValueError:
+            match = _LEADING_INT.search(cleaned)
+            if match:
+                return int(match.group(0))
             return 0
     try:
         return int(value)  # type: ignore[arg-type]
@@ -45,10 +55,13 @@ def to_float(value: object) -> float:
     if value is None or value == "":
         return 0.0
     if isinstance(value, str):
-        cleaned = value.split("/")[0].rstrip("%")
+        cleaned = value.split("/")[0].rstrip("%").rstrip("'").strip()
         try:
             return float(cleaned)
         except ValueError:
+            match = _LEADING_INT.search(cleaned)
+            if match:
+                return float(match.group(0))
             return 0.0
     try:
         return float(value)  # type: ignore[arg-type]
